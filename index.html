@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Flip — Puzzle Game</title>
+<meta name="description" content="Tap tiles to flip them and their neighbors. Clear the board in the fewest moves. Simple to learn, brutal to master.">
+<meta property="og:title" content="Flip — Can You Clear the Board? 🔲⚡">
+<meta property="og:description" content="Tap to flip tiles and neighbors. A minimalist puzzle that gets harder every level.">
+<meta property="og:url" content="https://froogooofficial.github.io/flip-game/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Flip — Can You Clear the Board? 🔲⚡">
+<meta name="twitter:description" content="Tap to flip tiles and neighbors. Simple to learn, brutal to master.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#0a0a0a;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.container{width:100%;max-width:420px;padding:1rem;text-align:center}
+
+/* START */
+#start-screen .logo{font-size:4rem;margin-bottom:0.3rem}
+#start-screen h1{font-size:2.8rem;font-weight:900;background:linear-gradient(135deg,#00d4ff,#0088aa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:0.3rem}
+#start-screen .sub{color:#888;font-size:0.85rem;margin-bottom:1.5rem;line-height:1.6}
+.rules-box{background:#151515;border:1px solid #222;border-radius:16px;padding:1.2rem;margin-bottom:1.5rem;text-align:left;font-size:0.8rem;color:#aaa;line-height:1.8}
+.rules-box b{color:#fff}
+.btn-play{background:linear-gradient(135deg,#00d4ff,#0088aa);color:#000;border:none;padding:1rem 3rem;font-size:1.15rem;font-weight:700;border-radius:50px;cursor:pointer;font-family:inherit;transition:transform .2s}
+.btn-play:active{transform:scale(.96)}
+
+/* GAME */
+#game-screen{display:none}
+.game-hud{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;padding:0 0.2rem}
+.hud-item{text-align:center}
+.hud-label{font-size:0.6rem;color:#555;text-transform:uppercase;letter-spacing:1px}
+.hud-value{font-size:1.2rem;font-weight:800}
+.hud-value.cyan{color:#00d4ff}
+
+.grid-wrap{position:relative;margin:0 auto;border-radius:12px;overflow:hidden}
+.grid{display:grid}
+
+.tile{border-radius:10px;cursor:pointer;position:relative;transition:background 0.15s,box-shadow 0.15s}
+.tile:active{transform:scale(0.92)}
+.tile.off{background:#1a1a1a;border:1px solid #252525}
+.tile.on{background:linear-gradient(135deg,#00d4ff,#00a8cc);border:1px solid #00d4ff;box-shadow:0 0 12px rgba(0,212,255,0.3),inset 0 1px 0 rgba(255,255,255,0.2)}
+
+/* Flip animation */
+@keyframes flipTile{0%{transform:scaleY(1)}50%{transform:scaleY(0)}100%{transform:scaleY(1)}}
+.tile.flipping{animation:flipTile 0.28s ease-in-out}
+
+/* Solved glow */
+@keyframes solvedPulse{0%,100%{box-shadow:0 0 8px rgba(0,212,255,0.2)}50%{box-shadow:0 0 25px rgba(0,212,255,0.7),0 0 50px rgba(0,212,255,0.3)}}
+.tile.solved{animation:solvedPulse 0.6s ease-in-out 2;background:#0a2a2f;border-color:#00d4ff40}
+
+/* Wave animation when solved */
+@keyframes solvedWave{0%{transform:scale(1)}50%{transform:scale(0.85)}100%{transform:scale(1)}}
+.tile.wave{animation:solvedWave 0.3s ease-in-out}
+
+.game-footer{margin-top:1rem;display:flex;justify-content:center;gap:0.8rem}
+.btn-small{background:#151515;border:1px solid #333;color:#888;padding:0.5rem 1.2rem;font-size:0.8rem;font-weight:600;border-radius:50px;cursor:pointer;font-family:inherit;transition:all .2s}
+.btn-small:hover{border-color:#555;color:#aaa}
+
+/* LEVEL COMPLETE */
+#level-complete{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.88);z-index:100;display:none;align-items:center;justify-content:center;flex-direction:column}
+#level-complete.show{display:flex}
+.lc-stars{font-size:2.5rem;margin-bottom:0.5rem}
+.lc-title{font-size:1.6rem;font-weight:900;color:#00d4ff;margin-bottom:0.3rem}
+.lc-sub{font-size:0.85rem;color:#888;margin-bottom:0.3rem}
+.lc-stats{color:#888;font-size:0.85rem;margin-bottom:1.5rem;line-height:2}
+.lc-stats b{color:#fff}
+
+/* RESULT */
+#result-screen{display:none}
+.result-emoji{font-size:4rem;margin-bottom:0.5rem}
+.result-title{font-size:1.8rem;font-weight:900;margin-bottom:0.2rem;color:#00d4ff}
+.result-subtitle{color:#888;font-size:0.9rem;margin-bottom:1.5rem}
+.result-stats{display:flex;justify-content:center;gap:1.2rem;margin-bottom:1.5rem;flex-wrap:wrap}
+.stat{text-align:center}
+.stat-val{font-size:1.3rem;font-weight:800;color:#00d4ff}
+.stat-lbl{font-size:0.6rem;color:#555;text-transform:uppercase;letter-spacing:1px;margin-top:0.15rem}
+.btn-share{width:100%;padding:0.9rem;font-size:0.95rem;font-weight:700;border:none;border-radius:50px;cursor:pointer;font-family:inherit;margin-bottom:0.6rem;color:#fff;transition:transform .2s;display:flex;align-items:center;justify-content:center;gap:0.5rem}
+.btn-share:active{transform:scale(.97)}
+.btn-share.linkedin{background:#0077b5}
+.btn-share.twitter{background:#1da1f2}
+.btn-share.whatsapp{background:#25d366}
+.btn-share.copy{background:#333}
+.btn-replay{background:transparent;color:#888;border:1px solid #333;padding:0.7rem;font-size:0.85rem;font-weight:600;border-radius:50px;cursor:pointer;font-family:inherit;width:100%;margin-top:0.3rem}
+.btn-replay:hover{color:#fff;border-color:#555}
+
+/* PARTICLES */
+.particle{position:fixed;border-radius:50%;pointer-events:none;z-index:200}
+@keyframes particleFly{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(0)}}
+
+/* Glow background effect */
+body::before{content:'';position:fixed;top:50%;left:50%;width:300px;height:300px;background:radial-gradient(circle,rgba(0,212,255,0.03) 0%,transparent 70%);transform:translate(-50%,-50%);pointer-events:none;z-index:0}
+.container{position:relative;z-index:1}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- START SCREEN -->
+<div id="start-screen">
+  <div class="logo">🔲</div>
+  <h1>FLIP</h1>
+  <p class="sub">Tap to flip. Clear the board. Beat the clock. ⚡</p>
+  <div class="rules-box">
+    👆 Tap a tile to <b>flip it + its neighbors</b><br>
+    🎯 Goal: turn <b>all tiles dark</b><br>
+    ⭐ Fewer moves = more <b>stars</b><br>
+    ⏱️ Speed matters — beat your best time<br>
+    📈 Each level gets <b>harder</b>
+  </div>
+  <button class="btn-play" onclick="startGame()">Play 🔲</button>
+  <p style="margin-top:1.5rem;font-size:0.7rem;color:#444">Created by Dan Shamir & Arlo 🤖</p>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game-screen">
+  <div class="game-hud">
+    <div class="hud-item">
+      <div class="hud-label">Level</div>
+      <div class="hud-value cyan" id="hud-level">1</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">Moves</div>
+      <div class="hud-value" id="hud-moves">0</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">Par</div>
+      <div class="hud-value" id="hud-par" style="color:#555">3</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">Time</div>
+      <div class="hud-value" id="hud-time">0.0</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">Stars</div>
+      <div class="hud-value" id="hud-stars" style="color:#f59e0b">0</div>
+    </div>
+  </div>
+  <div class="grid-wrap" id="grid-wrap">
+    <div class="grid" id="grid"></div>
+  </div>
+  <div class="game-footer">
+    <button class="btn-small" onclick="resetLevel()">🔄 Reset</button>
+    <button class="btn-small" onclick="undoMove()">↩ Undo</button>
+    <button class="btn-small" onclick="quitGame()">✕ Quit</button>
+  </div>
+</div>
+
+<!-- LEVEL COMPLETE OVERLAY -->
+<div id="level-complete">
+  <div class="lc-stars" id="lc-stars">⭐⭐⭐</div>
+  <div class="lc-title" id="lc-title">Perfect!</div>
+  <div class="lc-sub" id="lc-sub"></div>
+  <div class="lc-stats" id="lc-stats"></div>
+  <button class="btn-play" onclick="nextLevel()" style="font-size:1rem;padding:0.8rem 2.5rem">Next Level →</button>
+</div>
+
+<!-- RESULT SCREEN -->
+<div id="result-screen">
+  <div class="result-emoji" id="r-emoji">🏆</div>
+  <div class="result-title" id="r-title">Great Run!</div>
+  <div class="result-subtitle" id="r-sub"></div>
+  <div class="result-stats">
+    <div class="stat"><div class="stat-val" id="r-levels">0</div><div class="stat-lbl">Levels</div></div>
+    <div class="stat"><div class="stat-val" id="r-stars">0</div><div class="stat-lbl">Stars</div></div>
+    <div class="stat"><div class="stat-val" id="r-time">0s</div><div class="stat-lbl">Time</div></div>
+    <div class="stat"><div class="stat-val" id="r-moves">0</div><div class="stat-lbl">Moves</div></div>
+  </div>
+  <button class="btn-share linkedin" onclick="shareLinkedIn()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+    Share on LinkedIn
+  </button>
+  <button class="btn-share twitter" onclick="shareTwitter()">Share on 𝕏</button>
+  <button class="btn-share whatsapp" onclick="shareWhatsApp()">Share on WhatsApp</button>
+  <button class="btn-share copy" onclick="copyResult()">📋 Copy Result</button>
+  <button class="btn-replay" onclick="startGame()">Play Again 🔲</button>
+  <p style="margin-top:1rem;font-size:0.7rem;color:#444">Created by Dan Shamir & Arlo 🤖</p>
+</div>
+
+</div>
+
+<script>
+// ===== CONSTANTS =====
+const SIZE = 5;
+let TILE_SIZE = 60;
+const GAP = 4;
+
+// ===== STATE =====
+let grid = [];
+let level = 1;
+let moves = 0;
+let par = 3;
+let totalStars = 0;
+let totalMoves = 0;
+let totalTime = 0;
+let levelsCompleted = 0;
+let timerStart = 0;
+let timerInterval = null;
+let solving = false;
+let moveHistory = []; // for undo
+
+// ===== AUDIO =====
+let audioCtx;
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+function playTone(freq, dur, type='sine', vol=0.08) {
+  if (!audioCtx) return;
+  try {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = vol;
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch(e) {}
+}
+function sndFlip() {
+  const base = 400 + Math.random() * 300;
+  playTone(base, 0.06, 'sine', 0.05);
+  playTone(base * 1.5, 0.04, 'sine', 0.03);
+}
+function sndSolve() {
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => playTone(f, 0.25, 'sine', 0.1), i * 100));
+}
+function sndUndo() { playTone(300, 0.05, 'triangle', 0.04); }
+
+// ===== DOM =====
+const $ = id => document.getElementById(id);
+
+// ===== CORE LOGIC =====
+function applyFlip(g, r, c) {
+  g[r][c] = !g[r][c];
+  if (r > 0) g[r-1][c] = !g[r-1][c];
+  if (r < SIZE-1) g[r+1][c] = !g[r+1][c];
+  if (c > 0) g[r][c-1] = !g[r][c-1];
+  if (c < SIZE-1) g[r][c+1] = !g[r][c+1];
+}
+
+function isSolved(g) {
+  for (let r = 0; r < SIZE; r++)
+    for (let c = 0; c < SIZE; c++)
+      if (g[r][c]) return false;
+  return true;
+}
+
+function generatePuzzle(numTaps) {
+  const g = Array.from({length: SIZE}, () => Array(SIZE).fill(false));
+
+  // Pick numTaps distinct random cells
+  const all = [];
+  for (let r = 0; r < SIZE; r++)
+    for (let c = 0; c < SIZE; c++)
+      all.push([r, c]);
+
+  // Fisher-Yates shuffle
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [all[i], all[j]] = [all[j], all[i]];
+  }
+
+  const taps = all.slice(0, Math.min(numTaps, all.length));
+  for (const [r, c] of taps) applyFlip(g, r, c);
+
+  // Ensure not trivially solved
+  if (isSolved(g)) return generatePuzzle(numTaps);
+
+  // Ensure at least a few lit tiles (avoid very sparse puzzles)
+  let litCount = 0;
+  for (let r = 0; r < SIZE; r++)
+    for (let c = 0; c < SIZE; c++)
+      if (g[r][c]) litCount++;
+  if (litCount < 2) return generatePuzzle(numTaps);
+
+  return { grid: g, par: taps.length };
+}
+
+function getLevelTaps(lvl) {
+  if (lvl === 1) return 2;
+  if (lvl === 2) return 3;
+  if (lvl === 3) return 3;
+  if (lvl <= 5) return 4;
+  if (lvl <= 7) return 5;
+  if (lvl <= 9) return 6;
+  if (lvl <= 11) return 7;
+  if (lvl <= 14) return 8;
+  if (lvl <= 17) return 9;
+  if (lvl <= 20) return 10;
+  return Math.min(10 + Math.floor((lvl - 20) / 3), 15);
+}
+
+// ===== RENDERING =====
+function initGrid() {
+  const maxW = Math.min(400, window.innerWidth - 40);
+  TILE_SIZE = Math.floor((maxW - GAP * (SIZE - 1)) / SIZE);
+  const gridW = TILE_SIZE * SIZE + GAP * (SIZE - 1);
+
+  const gridEl = $('grid');
+  gridEl.style.gridTemplateColumns = `repeat(${SIZE}, ${TILE_SIZE}px)`;
+  gridEl.style.gridTemplateRows = `repeat(${SIZE}, ${TILE_SIZE}px)`;
+  gridEl.style.gap = GAP + 'px';
+  $('grid-wrap').style.width = gridW + 'px';
+
+  gridEl.innerHTML = '';
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const tile = document.createElement('div');
+      tile.className = `tile ${grid[r][c] ? 'on' : 'off'}`;
+      tile.style.width = TILE_SIZE + 'px';
+      tile.style.height = TILE_SIZE + 'px';
+      tile.addEventListener('click', () => onTileClick(r, c));
+      gridEl.appendChild(tile);
+    }
+  }
+}
+
+function renderGrid() {
+  const tiles = $('grid').children;
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const tile = tiles[r * SIZE + c];
+      const isOn = grid[r][c];
+      tile.className = `tile ${isOn ? 'on' : 'off'}`;
+    }
+  }
+}
+
+function animateFlip(r, c) {
+  const tiles = $('grid').children;
+  const toFlip = [[r, c, 0]];
+  if (r > 0) toFlip.push([r-1, c, 1]);
+  if (r < SIZE-1) toFlip.push([r+1, c, 1]);
+  if (c > 0) toFlip.push([r, c-1, 1]);
+  if (c < SIZE-1) toFlip.push([r, c+1, 1]);
+
+  toFlip.forEach(([fr, fc, delay], i) => {
+    const tile = tiles[fr * SIZE + fc];
+    setTimeout(() => {
+      tile.classList.add('flipping');
+      // Update visual at midpoint
+      setTimeout(() => {
+        tile.className = `tile ${grid[fr][fc] ? 'on' : 'off'} flipping`;
+      }, 140);
+      setTimeout(() => {
+        tile.classList.remove('flipping');
+      }, 280);
+    }, delay * 40);
+  });
+}
+
+// ===== GAME ACTIONS =====
+function onTileClick(r, c) {
+  if (solving) return;
+  initAudio();
+  sndFlip();
+
+  // Save state for undo
+  moveHistory.push({ r, c });
+
+  // Apply
+  applyFlip(grid, r, c);
+  moves++;
+
+  // Animate
+  animateFlip(r, c);
+
+  // HUD
+  $('hud-moves').textContent = moves;
+  $('hud-moves').style.color = moves <= par ? '#00d4ff' : moves <= par + 3 ? '#f59e0b' : '#ef4444';
+
+  // Check solved
+  if (isSolved(grid)) {
+    solving = true;
+    clearInterval(timerInterval);
+    const elapsed = (Date.now() - timerStart) / 1000;
+
+    setTimeout(() => {
+      sndSolve();
+      celebrateSolve();
+
+      let stars = 1;
+      if (moves <= par) stars = 3;
+      else if (moves <= par + 3) stars = 2;
+
+      totalStars += stars;
+      totalMoves += moves;
+      totalTime += elapsed;
+      levelsCompleted++;
+
+      setTimeout(() => showLevelComplete(stars, moves, elapsed), 700);
+    }, 350);
+  }
+}
+
+function undoMove() {
+  if (solving || moveHistory.length === 0) return;
+  sndUndo();
+  const last = moveHistory.pop();
+  applyFlip(grid, last.r, last.c);
+  moves--;
+  animateFlip(last.r, last.c);
+  $('hud-moves').textContent = moves;
+  $('hud-moves').style.color = moves <= par ? '#00d4ff' : moves <= par + 3 ? '#f59e0b' : '#ef4444';
+}
+
+function resetLevel() {
+  if (solving) return;
+  // Undo all moves in reverse
+  while (moveHistory.length > 0) {
+    const m = moveHistory.pop();
+    applyFlip(grid, m.r, m.c);
+  }
+  moves = 0;
+  renderGrid();
+  $('hud-moves').textContent = 0;
+  $('hud-moves').style.color = '#00d4ff';
+  timerStart = Date.now();
+}
+
+// ===== CELEBRATIONS =====
+function celebrateSolve() {
+  const tiles = $('grid').children;
+  // Wave effect
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const i = r * SIZE + c;
+      const delay = (r + c) * 60;
+      setTimeout(() => {
+        tiles[i].classList.add('wave');
+        setTimeout(() => tiles[i].classList.add('solved'), 150);
+      }, delay);
+    }
+  }
+  spawnParticles();
+}
+
+function spawnParticles() {
+  const wrap = $('grid-wrap');
+  const rect = wrap.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+
+  for (let i = 0; i < 40; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const angle = (Math.PI * 2 * i) / 40 + Math.random() * 0.3;
+    const dist = 60 + Math.random() * 140;
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist;
+    const size = 3 + Math.random() * 5;
+    const colors = ['#00d4ff', '#fff', '#0088aa', '#00ffcc'];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    p.style.cssText = `
+      left:${cx}px;top:${cy}px;width:${size}px;height:${size}px;
+      background:${color};
+      --dx:${dx}px;--dy:${dy}px;
+      animation:particleFly ${0.5 + Math.random() * 0.5}s ease-out forwards;
+      animation-delay:${Math.random() * 0.15}s;
+    `;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1200);
+  }
+}
+
+// ===== LEVEL MANAGEMENT =====
+function showLevelComplete(stars, mv, time) {
+  const starStr = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('lc-stars').textContent = starStr;
+  $('lc-title').textContent = stars === 3 ? 'Perfect!' : stars === 2 ? 'Nice!' : 'Cleared!';
+  $('lc-sub').textContent = `Level ${level}`;
+  $('lc-stats').innerHTML = `
+    Moves: <b>${mv}</b> (par: ${par})<br>
+    Time: <b>${time.toFixed(1)}s</b>
+  `;
+  $('level-complete').classList.add('show');
+}
+
+function nextLevel() {
+  $('level-complete').classList.remove('show');
+  level++;
+  loadLevel();
+}
+
+function loadLevel() {
+  const numTaps = getLevelTaps(level);
+  const puzzle = generatePuzzle(numTaps);
+  grid = puzzle.grid;
+  par = puzzle.par;
+  moves = 0;
+  solving = false;
+  moveHistory = [];
+
+  $('hud-level').textContent = level;
+  $('hud-moves').textContent = '0';
+  $('hud-moves').style.color = '#00d4ff';
+  $('hud-par').textContent = par;
+  $('hud-stars').textContent = totalStars;
+  $('hud-time').textContent = '0.0';
+
+  initGrid();
+
+  // Timer
+  timerStart = Date.now();
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    const elapsed = (Date.now() - timerStart) / 1000;
+    $('hud-time').textContent = elapsed.toFixed(1);
+  }, 100);
+}
+
+function startGame() {
+  initAudio();
+  level = 1;
+  totalStars = 0;
+  totalMoves = 0;
+  totalTime = 0;
+  levelsCompleted = 0;
+
+  $('start-screen').style.display = 'none';
+  $('result-screen').style.display = 'none';
+  $('level-complete').classList.remove('show');
+  $('game-screen').style.display = 'block';
+
+  loadLevel();
+}
+
+function quitGame() {
+  clearInterval(timerInterval);
+  $('game-screen').style.display = 'none';
+  $('level-complete').classList.remove('show');
+
+  if (levelsCompleted > 0) {
+    showResults();
+  } else {
+    $('start-screen').style.display = 'block';
+  }
+}
+
+function showResults() {
+  $('result-screen').style.display = 'block';
+  const maxStars = levelsCompleted * 3;
+  const pct = maxStars > 0 ? Math.round(totalStars / maxStars * 100) : 0;
+  $('r-emoji').textContent = pct >= 90 ? '🏆' : pct >= 60 ? '🌟' : '🔲';
+  $('r-title').textContent = pct >= 90 ? 'Incredible!' : pct >= 60 ? 'Great Run!' : 'Good Try!';
+  $('r-sub').textContent = `Cleared ${levelsCompleted} levels with ${totalStars}/${maxStars} stars`;
+  $('r-levels').textContent = levelsCompleted;
+  $('r-stars').textContent = totalStars + '⭐';
+  $('r-time').textContent = totalTime.toFixed(1) + 's';
+  $('r-moves').textContent = totalMoves;
+}
+
+// ===== SHARING =====
+function getShareText() {
+  const maxStars = levelsCompleted * 3;
+  return [
+    `🔲 Flip — I cleared ${levelsCompleted} levels!`,
+    `⭐ ${totalStars}/${maxStars} stars`,
+    `⏱️ ${totalTime.toFixed(1)}s total | 🎯 ${totalMoves} moves`,
+    '',
+    `Can you beat my score? 👀`,
+    `🎮 ${window.location.href}`
+  ].join('\n');
+}
+function shareLinkedIn() {
+  const url = encodeURIComponent(window.location.href);
+  window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${url}`, '_blank');
+}
+function shareTwitter() {
+  window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(getShareText())}`, '_blank');
+}
+function shareWhatsApp() {
+  window.open(`https://wa.me/?text=${encodeURIComponent(getShareText())}`, '_blank');
+}
+function copyResult() {
+  navigator.clipboard.writeText(getShareText()).then(() => {
+    const btn = document.querySelector('.copy');
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => btn.textContent = '📋 Copy Result', 2000);
+  });
+}
+</script>
+<script data-goatcounter="https://frogpond.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
